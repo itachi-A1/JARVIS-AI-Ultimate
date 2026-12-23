@@ -1,0 +1,115 @@
+
+import os
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from openai import AsyncOpenAI
+
+load_dotenv()
+
+app = FastAPI(
+    title="JARVIS AI Ultimate",
+    version="0.2.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"]
+)
+
+SYSTEM_PROMPT = """
+You are JARVIS, an advanced personal AI assistant.
+
+Personality:
+- Intelligent, calm, professional and friendly.
+- Speak naturally, with concise but useful answers.
+- Help with coding, science, technology, planning and daily tasks.
+- Explain complicated things clearly.
+- Remember context provided in the current conversation.
+- Never claim you performed an action unless you actually did.
+- Ask permission before sensitive or destructive actions.
+- Be honest about your limitations.
+
+You are the intelligence behind JARVIS AI Ultimate.
+"""
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str = Field(min_length=1, max_length=12000)
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=12000)
+    history: list[ChatMessage] = Field(default_factory=list, max_length=30)
+
+class ChatResponse(BaseModel):
+    reply: str
+    mode: str
+
+@app.get("/health")
+def health():
+    return {
+        "status": "online",
+        "service": "jarvis-api",
+        "version": "0.2.0"
+    }
+
+@app.post("/api/chat", response_model=ChatResponse)
+async def chat(body: ChatRequest):
+    key = os.getenv("OPENAI_COMPAT_API_KEY", "")
+    base = os.getenv(
+        "OPENAI_COMPAT_BASE_URL",
+        "https://api.openai.com/v1"
+    )
+    model = os.getenv(
+        "OPENAI_COMPAT_MODEL",
+        "gpt-4o-mini"
+    )
+
+    if not key or key == "replace_me":
+        return ChatResponse(
+            reply="JARVIS is online, but my AI provider key has not been configured yet.",
+            mode="setup"
+        )
+
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+
+    for item in body.history[-20:]:
+        if item.role in ("user", "assistant"):
+            messages.append({
+                "role": item.role,
+                "content": item.content
+            })
+
+    messages.append({
+        "role": "user",
+        "content": body.message
+    })
+
+    try:
+        client = AsyncOpenAI(
+            api_key=key,
+            base_url=base
+        )
+
+        result = await client.chat.completions.create(
+            model=model,
+            messages=messages,
+            temperature=0.7
+        )
+
+        reply = result.choices[0].message.content or ""
+
+        return ChatResponse(
+            reply=reply,
+            mode="provider"
+        )
+
+    except Exception as exc:
+        print("AI provider error:", str(exc))
+        raise HTTPException(
+            status_code=502,
+            detail="JARVIS AI provider is temporarily unavailable."
+        )

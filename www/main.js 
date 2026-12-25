@@ -1,76 +1,390 @@
+
 import './style.css';
 import * as THREE from 'three';
 
+// Hosted JARVIS Gemini backend
+const BACKEND = 'https://jarvis-ai-ultimate.onrender.com';
+
 document.querySelector('#app').innerHTML = `
 <header><b>J.A.R.V.I.S <span>/ ULTIMATE</span></b><i>● CORE ONLINE</i></header>
-<main><section class="hero"><canvas id="core"></canvas><div class="label"><h1>J A R V I S</h1><small>MULTIMODAL INTELLIGENCE</small><p id="state">CORE STANDBY</p></div></section>
-<nav><button id="voice">🎙 VOICE</button><button id="reactor">◉ CORE</button><button id="clear">⌫ CLEAR</button></nav>
-<div class="modules"><button data-target="chat">◈ <b>AI CHAT</b><small>Ask your assistant</small></button><button data-target="vision">▧ <b>IMAGE / VISION</b><small>Preview and analyze</small></button><button data-target="video">▷ <b>VIDEO</b><small>Media workspace</small></button><button data-target="graphs">⌁ <b>LIVE GRAPHS</b><small>Visualization</small></button></div>
-<section id="chat" class="panel"><h2>CHAT CHANNEL <span>BACKEND READY TO CONNECT</span></h2><div id="log"><p class="jarvis">JARVIS: Welcome. Configure the backend to enable model responses.</p></div><form id="form"><input id="prompt" placeholder="Ask JARVIS or give a task…" autocomplete="off"><button>SEND ↗</button></form></section>
-<section id="vision" class="panel"><h2>VISION MODULE</h2><p>Pick an image for local preview. Model-based analysis needs a vision provider.</p><input type="file" accept="image/*" id="image" /><div id="imageout"></div></section>
-<section id="video" class="panel"><h2>VIDEO INTELLIGENCE</h2><p>Choose a video to preview. AI video analysis is a future integration.</p><input type="file" accept="video/*" id="videoFile" /><div id="videoout"></div></section>
-<section id="graphs" class="panel"><h2>NEURAL SIGNAL <span>ANIMATED DEMO</span></h2><canvas id="graph"></canvas></section>
-<footer>JARVIS AI ULTIMATE • STARTER BUILD • HUMAN APPROVAL FOR SENSITIVE ACTIONS</footer></main>`;
-const canvas=document.querySelector('#core'), scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(45,1,.1,100);camera.position.z=5;
-const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-const shell=new THREE.Mesh(new THREE.IcosahedronGeometry(1,2),new THREE.MeshBasicMaterial({color:0x55d8ff,wireframe:true,transparent:true,opacity:.72}));scene.add(shell);
-const inner=new THREE.Mesh(new THREE.IcosahedronGeometry(.62,3),new THREE.MeshBasicMaterial({color:0x1e82ff,wireframe:true,opacity:.4}));scene.add(inner);
-const ring=new THREE.Mesh(new THREE.TorusGeometry(1.35,.018,8,120),new THREE.MeshBasicMaterial({color:0x8beaff}));ring.rotation.x=1.1;scene.add(ring);
-const pts=[];for(let i=0;i<420;i++){const r=2+Math.random()*1.4,a=Math.random()*6.28,b=Math.random()*6.28;pts.push(r*Math.sin(a)*Math.cos(b),r*Math.sin(a)*Math.sin(b),r*Math.cos(a));}
-const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const stars=new THREE.Points(pg,new THREE.PointsMaterial({color:0x43baff,size:.018}));scene.add(stars);
-function resize(){let w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
-function animate(t){requestAnimationFrame(animate);shell.rotation.y=t*.0003;shell.rotation.x=t*.0002;inner.rotation.y=-t*.0004;ring.rotation.z=t*.00015;stars.rotation.y=t*.00003;renderer.render(scene,camera)}animate(0);
-const log=document.querySelector('#log'); const prompt=document.querySelector('#prompt');const history=[];
-function add(role,text){let p=document.createElement('p');p.className=role.toLowerCase();p.textContent=role+': '+text;log.append(p);log.scrollTop=log.scrollHeight}
-document.querySelector('#form').onsubmit=async e=>{
+<main>
+<section class="hero">
+<canvas id="core"></canvas>
+<div class="label">
+<h1>J A R V I S</h1>
+<small>MULTIMODAL INTELLIGENCE</small>
+<p id="state">CORE ONLINE</p>
+</div>
+</section>
+
+<nav>
+<button id="voice">🎙 VOICE</button>
+<button id="reactor">◉ CORE</button>
+<button id="clear">⌫ CLEAR</button>
+</nav>
+
+<div class="modules">
+<button data-target="chat">◈ <b>AI CHAT</b><small>Ask your assistant</small></button>
+<button data-target="vision">▧ <b>IMAGE / VISION</b><small>Preview and analyze</small></button>
+<button data-target="video">▷ <b>VIDEO</b><small>Media workspace</small></button>
+<button data-target="graphs">⌁ <b>LIVE GRAPHS</b><small>Visualization</small></button>
+</div>
+
+<section id="chat" class="panel">
+<h2>CHAT CHANNEL <span id="connection">GEMINI CONNECTED</span></h2>
+<div id="log">
+<p class="jarvis">JARVIS: Welcome back. Gemini intelligence online. How may I help you?</p>
+</div>
+<form id="form">
+<input id="prompt" placeholder="Ask JARVIS or give a task…" autocomplete="off">
+<button type="submit">SEND ↗</button>
+</form>
+</section>
+
+<section id="vision" class="panel">
+<h2>VISION MODULE</h2>
+<p>Pick an image for local preview.</p>
+<input type="file" accept="image/*" id="image">
+<div id="imageout"></div>
+</section>
+
+<section id="video" class="panel">
+<h2>VIDEO INTELLIGENCE</h2>
+<p>Choose a video to preview.</p>
+<input type="file" accept="video/*" id="videoFile">
+<div id="videoout"></div>
+</section>
+
+<section id="graphs" class="panel">
+<h2>NEURAL SIGNAL <span>LIVE DEMO</span></h2>
+<canvas id="graph"></canvas>
+</section>
+
+<footer>JARVIS AI ULTIMATE • GEMINI INTELLIGENCE • HUMAN APPROVAL FOR SENSITIVE ACTIONS</footer>
+</main>`;
+
+// 3D CORE
+const canvas = document.querySelector('#core');
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, .1, 100);
+camera.position.z = 5;
+
+const renderer = new THREE.WebGLRenderer({
+    canvas,
+    alpha: true,
+    antialias: true
+});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+const shell = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1, 2),
+    new THREE.MeshBasicMaterial({
+        color: 0x55d8ff,
+        wireframe: true,
+        transparent: true,
+        opacity: .72
+    })
+);
+scene.add(shell);
+
+const inner = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(.62, 3),
+    new THREE.MeshBasicMaterial({
+        color: 0x1e82ff,
+        wireframe: true,
+        opacity: .4
+    })
+);
+scene.add(inner);
+
+const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.35, .018, 8, 120),
+    new THREE.MeshBasicMaterial({ color: 0x8beaff })
+);
+ring.rotation.x = 1.1;
+scene.add(ring);
+
+const pts = [];
+
+for (let i = 0; i < 420; i++) {
+    const r = 2 + Math.random() * 1.4;
+    const a = Math.random() * 6.28;
+    const b = Math.random() * 6.28;
+
+    pts.push(
+        r * Math.sin(a) * Math.cos(b),
+        r * Math.sin(a) * Math.sin(b),
+        r * Math.cos(a)
+    );
+}
+
+const pg = new THREE.BufferGeometry();
+pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+
+const stars = new THREE.Points(
+    pg,
+    new THREE.PointsMaterial({
+        color: 0x43baff,
+        size: .018
+    })
+);
+
+scene.add(stars);
+
+function resize() {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight || 300;
+
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+}
+
+addEventListener('resize', resize);
+resize();
+
+function animate(t) {
+    requestAnimationFrame(animate);
+
+    shell.rotation.y = t * .0003;
+    shell.rotation.x = t * .0002;
+    inner.rotation.y = -t * .0004;
+    ring.rotation.z = t * .00015;
+    stars.rotation.y = t * .00003;
+
+    renderer.render(scene, camera);
+}
+
+animate(0);
+
+// CHAT
+const log = document.querySelector('#log');
+const prompt = document.querySelector('#prompt');
+const state = document.querySelector('#state');
+const connection = document.querySelector('#connection');
+
+let history = [];
+
+function add(role, text) {
+    const p = document.createElement('p');
+    p.className = role.toLowerCase();
+    p.textContent = role + ': ' + text;
+
+    log.append(p);
+    log.scrollTop = log.scrollHeight;
+}
+
+// SPEAK JARVIS REPLY
+function speak(text) {
+    if (!('speechSynthesis' in window)) {
+        add('JARVIS', 'Text-to-speech is not supported in this browser.');
+        return;
+    }
+
+    speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-IN';
+    utterance.rate = 1;
+    utterance.pitch = 0.9;
+    utterance.volume = 1;
+
+    speechSynthesis.speak(utterance);
+}
+
+// SEND CHAT TO GEMINI BACKEND
+document.querySelector('#form').onsubmit = async e => {
     e.preventDefault();
 
-    let text=prompt.value.trim();
-    if(!text)return;
+    const text = prompt.value.trim();
+    if (!text) return;
 
-    add('YOU',text);
-    prompt.value='';
+    add('YOU', text);
+    prompt.value = '';
 
-    document.querySelector('#state').textContent='THINKING';
+    state.textContent = 'JARVIS THINKING...';
+    connection.textContent = 'PROCESSING';
 
-    try{
-        let backend=(
-            localStorage.getItem('jarvisBackend')
-            || 'http://localhost:8000'
-        ).replace(/\/+$/,'');
-
-        let r=await fetch(backend+'/api/chat',{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({
-                message:text,
-                history:history.slice(-20)
+    try {
+        const response = await fetch(BACKEND + '/api/chat', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                message: text,
+                history: history.slice(-20)
             })
         });
 
-        if(!r.ok)throw Error('AI server error '+r.status);
+        if (!response.ok) {
+            throw new Error('Server error ' + response.status);
+        }
 
-        let d=await r.json();
-        let reply=d.reply||'No reply received';
+        const data = await response.json();
+        const reply = data.reply || 'No reply received from Gemini.';
 
         history.push(
-            {role:'user',content:text},
-            {role:'assistant',content:reply}
+            { role: 'user', content: text },
+            { role: 'assistant', content: reply }
         );
 
-        add('JARVIS',reply);
+        add('JARVIS', reply);
+        speak(reply);
 
-    }catch(err){
-        add('JARVIS','AI connection failed. Check your backend URL and server status.');
+        connection.textContent = 'GEMINI ONLINE';
+
+    } catch (err) {
         console.error(err);
+
+        add('JARVIS', 'Connection failed: ' + err.message);
+        connection.textContent = 'CONNECTION ERROR';
+
+        state.textContent = 'CHECK CONNECTION';
+        return;
     }
 
-    document.querySelector('#state').textContent='CORE ONLINE';
+    state.textContent = 'CORE ONLINE';
 };
-document.querySelector('#clear').onclick=()=>log.innerHTML='';
-document.querySelector('#reactor').onclick=()=>{shell.scale.setScalar(shell.scale.x===1?1.15:1);add('JARVIS','Core visual mode toggled')};
-document.querySelectorAll('[data-target]').forEach(b=>b.onclick=()=>document.getElementById(b.dataset.target).scrollIntoView({behavior:'smooth'}));
-document.querySelector('#voice').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){add('JARVIS','Speech recognition is not supported here.');return}const rec=new SR();rec.lang='en-IN';rec.onresult=e=>{prompt.value=e.results[0][0].transcript;document.querySelector('#form').requestSubmit()};rec.start()};
-document.querySelector('#image').onchange=e=>{let f=e.target.files[0];if(f){let im=document.createElement('img');im.src=URL.createObjectURL(f);im.className='preview';document.querySelector('#imageout').replaceChildren(im)}};
-document.querySelector('#videoFile').onchange=e=>{let f=e.target.files[0];if(f){let v=document.createElement('video');v.src=URL.createObjectURL(f);v.controls=true;v.playsInline=true;v.className='preview';document.querySelector('#videoout').replaceChildren(v)}};
-const gc=document.querySelector('#graph'),ctx=gc.getContext('2d');function graph(){let w=gc.clientWidth,h=150;gc.width=w*devicePixelRatio;gc.height=h*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);ctx.strokeStyle='#14344c';for(let y=20;y<h;y+=25){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}ctx.strokeStyle='#55d8ff';ctx.lineWidth=2;ctx.beginPath();for(let x=0;x<w;x++){let y=h/2+Math.sin(x*.04+Date.now()*.001)*26+Math.sin(x*.1)*8;x?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke();requestAnimationFrame(graph)}graph();
+
+// CLEAR CHAT
+document.querySelector('#clear').onclick = () => {
+    log.innerHTML = '';
+    history = [];
+    speechSynthesis.cancel();
+
+    add('JARVIS', 'Chat cleared. Ready for a new conversation.');
+};
+
+// CORE EFFECT
+document.querySelector('#reactor').onclick = () => {
+    shell.scale.setScalar(shell.scale.x === 1 ? 1.15 : 1);
+    add('JARVIS', 'Core visual mode toggled.');
+};
+
+// MODULE NAVIGATION
+document.querySelectorAll('[data-target]').forEach(button => {
+    button.onclick = () => {
+        document.getElementById(button.dataset.target)
+            .scrollIntoView({ behavior: 'smooth' });
+    };
+});
+
+// VOICE INPUT
+document.querySelector('#voice').onclick = () => {
+    const SR = window.SpeechRecognition ||
+        window.webkitSpeechRecognition;
+
+    if (!SR) {
+        add('JARVIS', 'Speech recognition is not supported. Try Chrome on Android.');
+        return;
+    }
+
+    const rec = new SR();
+
+    rec.lang = 'en-IN';
+    rec.continuous = false;
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
+    state.textContent = 'LISTENING...';
+
+    rec.onresult = e => {
+        const spokenText = e.results[0][0].transcript;
+
+        prompt.value = spokenText;
+        document.querySelector('#form').requestSubmit();
+    };
+
+    rec.onerror = e => {
+        add('JARVIS', 'Voice error: ' + e.error);
+        state.textContent = 'CORE ONLINE';
+    };
+
+    rec.onend = () => {
+        if (state.textContent === 'LISTENING...') {
+            state.textContent = 'CORE ONLINE';
+        }
+    };
+
+    try {
+        rec.start();
+    } catch (err) {
+        add('JARVIS', 'Microphone could not start.');
+        state.textContent = 'CORE ONLINE';
+    }
+};
+
+// IMAGE PREVIEW
+document.querySelector('#image').onchange = e => {
+    const f = e.target.files[0];
+
+    if (f) {
+        const im = document.createElement('img');
+        im.src = URL.createObjectURL(f);
+        im.className = 'preview';
+
+        document.querySelector('#imageout').replaceChildren(im);
+    }
+};
+
+// VIDEO PREVIEW
+document.querySelector('#videoFile').onchange = e => {
+    const f = e.target.files[0];
+
+    if (f) {
+        const v = document.createElement('video');
+
+        v.src = URL.createObjectURL(f);
+        v.controls = true;
+        v.playsInline = true;
+        v.className = 'preview';
+
+        document.querySelector('#videoout').replaceChildren(v);
+    }
+};
+
+// LIVE GRAPH
+const gc = document.querySelector('#graph');
+const ctx = gc.getContext('2d');
+
+function graph() {
+    const w = gc.clientWidth;
+    const h = 150;
+
+    gc.width = w * devicePixelRatio;
+    gc.height = h * devicePixelRatio;
+
+    ctx.setTransform(
+        devicePixelRatio, 0,
+        0, devicePixelRatio,
+        0, 0
+    );
+
+    ctx.strokeStyle = '#14344c';
+
+    for (let y = 20; y < h; y += 25) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#55d8ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+
+    for (let x = 0; x < w; x++) {
+        const y = h / 2 +
+            Math.sin(x * .04 + Date.now() * .001) * 26 +
+            Math.sin(x * .1) * 8;
+
+        x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+
+    ctx.stroke();
+    requestAnimationFrame(graph);
+}
+
+graph();
